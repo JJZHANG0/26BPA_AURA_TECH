@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { gsap } from 'gsap'
-import { scanned } from './catalog'
+import { scanKeys } from './catalog'
 import type { View } from './ModelStage'
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -107,7 +107,7 @@ function ScanWave({ revision }: { revision: number }) {
 function Rail({ view }: { view: Extract<View, {kind: 'rail'}> }) {
   return <group position={[0, -.04, 0]}>
     <Rod from={[-3.4,1.23,-.13]} to={[3.4,1.23,-.13]} radius={.032} color="#ae9b80"/>
-    {scanned.map(({ key }, i) => <group key={key} position={[(i-1)*1.68,0,0]} rotation={[0, -.17+(i-1)*.06,0]}>
+    {scanKeys.map((key, i) => <group key={key} position={[(i-1)*1.68,0,0]} rotation={[0, -.17+(i-1)*.06,0]}>
       <Rod from={[0,1.24,-.12]} to={[0,.83,-.02]} radius={.013} color="#a78c70"/>
       <Rod from={[0,.93,-.03]} to={[-.53,.64,-.02]} radius={.039} color="#776047"/>
       <Rod from={[0,.93,-.03]} to={[.53,.64,-.02]} radius={.039} color="#776047"/>

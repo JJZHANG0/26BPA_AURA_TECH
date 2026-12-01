@@ -1,6 +1,6 @@
 # AURA · The Intelligent Wardrobe
 
-A local, English-language product exhibition built with React, TypeScript, Vite, React Three Fiber, Three.js and GSAP. The cabinet, clothes, footwear, app device and mirror were modeled in Blender 4.3.2 at metric scale. The film, studio stills and catalog images were rendered from those models.
+A bilingual English and Simplified Chinese product exhibition built with React, TypeScript, Vite, React Three Fiber, Three.js and GSAP. The cabinet, clothes, footwear, app device and mirror were modeled in Blender 4.3.2 at metric scale. The film, studio stills and catalog images were rendered from those models.
 
 [Open the exhibition on GitHub Pages](https://jjzhang0.github.io/26BPA_AURA_TECH/)
 
@@ -23,13 +23,15 @@ Source lives on `main`. GitHub Pages serves the root of the `gh-pages` branch. A
 
 ## Explore
 
+On first visit, choose English or 简体中文. The language control in the navigation and showroom can change that preference without resetting the current outfit. The browser remembers the language on subsequent visits.
+
 1. **Overview** plays a three-second, 24 fps opening film. The camera, light levels and four hinged leaves animate in Blender. Switch among the system, interior and mirror photographs, or choose **Rotate in 3D** for direct manipulation.
-2. **Product architecture** opens the optimized assembly in WebGL. Drag to orbit, pinch or use the controls to zoom, open and close the doors, and select a component from the six numbered markers or their keyboard-accessible index. Reset returns to the full assembly.
+2. **Product architecture** opens the optimized assembly in WebGL. Drag to orbit, pinch or use the controls to zoom, open and close the doors, and select a component from the six numbered markers or their keyboard-accessible index. Switch between the original rail and the new womenswear rail. Select a new garment to take its look straight to the fitting room, or touch the mirror surface to open the current look. The virtual glass displays the selected outfit when you return to the cabinet. Reset returns to the full assembly.
 3. **Garment identification** scans a selected garment on a three-piece rail and displays its ID, material, location and wear history.
-4. **Outfit Studio** switches between Business Essentials, Effortless Elegance and Modern Casual. Each look loads a different assembled GLB, including its footwear. Drag to inspect its construction.
+4. **Outfit Studio** offers seven curated outfits, including a ruby satin dress, a leather mini, a rose wrap top and a mineral-blue midi. Each look loads a different assembled GLB, including its footwear. Drag to inspect its construction.
 5. **Wardrobe intelligence** combines sample weather, trends and preferences. Changing the occasion updates the recommended outfit and its explanation.
 6. **Rediscover** selects an underused piece and reveals a newly assembled look incorporating it.
-7. **Ecosystem** connects the wardrobe, companion app and mirror. Browse the app inventory, filter categories, search by name, review recent wears or open a garment record. The mirror offers outfit previews, identification, styling notes and statistics.
+7. **Ecosystem** connects the wardrobe, companion app and mirror. Browse the app inventory, filter categories, search by name, review recent wears or open a garment record. The mirror offers seven curated previews, garment identification, styling notes and statistics. Mix & match independently switches between two tops and three skirts, giving six rotatable 3D combinations. Three of those combinations also appear in the curated collection.
 8. **Closing** returns to the interactive showroom. The same showroom is available from the navigation throughout the site.
 
 ## Asset inventory
@@ -40,10 +42,10 @@ Source lives on `main`. GitHub Pages serves the root of the `gh-pages` branch. A
 | `public/models/AURA_Wardrobe.glb` | Detailed assembly including the folding-door animation, approximately 8.6 MB. |
 | `public/models/AURA_Wardrobe_LowPoly.glb` | Interactive assembly, approximately 3.94 MB and 99,203 triangles. |
 | `public/models/AURA_SmartMirror.glb`, `AURA_Smartphone.glb` | Standalone device assets. |
-| `public/models/items/` | 18 individual GLBs. Ten garments, a handbag, belt, scarf, storage box, folded knit and three pairs of shoes. Each pair has separate left and right geometry. |
-| `public/models/looks/` | Four assembled GLBs covering the three studio looks and a cardigan-and-dress rediscovery look. |
+| `public/models/items/` | 23 individual GLBs. Fifteen garments, a handbag, belt, scarf, storage box, folded knit and three pairs of shoes. Each pair has separate left and right geometry. |
+| `public/models/looks/` | Eleven assembled GLBs covering seven curated looks, six mix-and-match combinations (three shared with the curated collection), and one dedicated rediscovery look. |
 | `public/textures/` | Cabinet veneer and fabric texture sources. The model exports embed their required textures. |
-| `public/images/` | Four studio photographs, the opening film and 22 transparent catalog images under `catalog/`. |
+| `public/images/` | Four studio photographs, the opening film and 34 transparent catalog images under `catalog/`. |
 
 The cabinet is approximately 2.40 m wide, 2.35 m high and 0.65 m deep. In glTF, Y is up and the cabinet faces +Z. The device dock and freestanding mirror extend beyond the cabinet footprint. Animation pivots are named `AURA_LeftDoor`, `AURA_LeftFold`, `AURA_RightDoor` and `AURA_RightFold`. The website drives those pivots with GSAP to support interruptible opening and closing.
 

@@ -5,6 +5,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { OrbitControls as Controls } from 'three-stdlib'
 import * as THREE from 'three'
 import gsap from 'gsap'
+import { AtelierRail, pickedLook } from './AtelierRail'
+import MirrorGlass from './MirrorGlass'
+import { useMirror } from '../mirror/MirrorState'
+import { useLanguage } from '../i18n/Language'
 import { focusPoints, type Triple } from './features'
 
 interface Props {
@@ -14,6 +18,9 @@ interface Props {
   zoom?: { step: number; direction: number }
   angle?: number
   onReady?: () => void
+  atelierRail?:boolean
+  onPickLook?:(look:string)=>void
+  mirror?: {asset:string; name:string; chinese:boolean; onOpen:()=>void}
 }
 const MODEL = 'models/AURA_Wardrobe_LowPoly.glb'
 const quick = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -40,7 +47,7 @@ function StudioLight() {
   </>
 }
 
-function Assembly({ open, feature, onSelect, onReady }: Props) {
+function Assembly({ open, feature, onSelect, onReady, mirror, atelierRail, onPickLook }: Props) {
   const { scene: source } = useGLTF(MODEL)
   const invalidate = useThree(s => s.invalidate)
   const model = useMemo(() => {
@@ -53,6 +60,7 @@ function Assembly({ open, feature, onSelect, onReady }: Props) {
       const copy = (m: THREE.Material) => {
         if (!(m instanceof THREE.MeshStandardMaterial)) return m
         const mat = m.clone()
+        if (/mirror/i.test(label) && /Etched warm lettering/i.test(mat.name)) mat.visible=false
         surfaces.push({ object:node, material:mat, color:mat.color.clone(), glow:mat.emissive.clone(), power:mat.emissiveIntensity, label:label+' '+mat.name })
         return mat
       }
@@ -97,10 +105,19 @@ function Assembly({ open, feature, onSelect, onReady }: Props) {
     invalidate()
   }, [feature, model, invalidate])
   return <>
-    <primitive object={model.root}/>
+    <primitive object={model.root} onClick={(event:import('@react-three/fiber').ThreeEvent<MouseEvent>)=>{
+      if(event.delta>5)return
+      // Only the first visible surface can be selected through this assembly.
+      event.stopPropagation()
+      if(!open || !atelierRail) return
+      const look=pickedLook(event.object)
+      if(look) onPickLook?.(look)
+    }}/>
+    {atelierRail && <Suspense fallback={null}><AtelierRail root={model.root}/></Suspense>}
+    {mirror && <MirrorGlass {...mirror}/>}
     <pointLight ref={light} position={[0,2.15,.4]} color="#ffdfae" intensity={.1} distance={3}/>
     {onSelect && focusPoints.map((item, i) => (feature == null || feature === i) && <Html key={item.title} position={item.point} center zIndexRange={[5,1]}>
-      <button aria-label={'Inspect ' + item.title} title={item.title} className={'point-marker '+(feature === i ? 'selected':'')} onClick={() => onSelect(i)}>{String(i+1).padStart(2,'0')}</button>
+      <button aria-label={mirror?.chinese?'查看'+item.zhTitle:'Inspect '+item.title} title={mirror?.chinese?item.zhTitle:item.title} className={'point-marker '+(feature === i ? 'selected':'')} onClick={() => onSelect(i)}>{String(i+1).padStart(2,'0')}</button>
     </Html>)}
   </>
 }
@@ -137,10 +154,12 @@ function CameraRig({ feature, zoom, angle = 0 }: Props) {
 }
 
 export default function WardrobeScene(props: Props) {
+  const {asset,name,selection,update,openFittingRoom}=useMirror()
+  const {lang}=useLanguage()
   return <Canvas shadows frameloop="demand" dpr={[1,1.6]} camera={{position:[2.5,1.92,6.9],fov:34,near:.025,far:90}}
     gl={{antialias:true,powerPreference:'high-performance',toneMapping:THREE.ACESFilmicToneMapping}} onCreated={({gl})=>{gl.toneMappingExposure=.96}}>
     <color attach="background" args={['#302d34']}/><fog attach="fog" args={['#302d34',5,19]}/>
     <StudioLight/>
-    <Suspense fallback={null}><Assembly {...props}/><CameraRig {...props}/></Suspense>
+    <Suspense fallback={null}><Assembly {...props} atelierRail={selection.rail==='atelier'} onPickLook={preset=>{update({mode:'collection',preset});openFittingRoom()}} mirror={{asset,name,chinese:lang==='zh',onOpen:openFittingRoom}}/><CameraRig {...props}/></Suspense>
   </Canvas>
 }

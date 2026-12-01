@@ -6,6 +6,7 @@ and shelf goods rest on Z=0. No external Python modules or downloads.
 from pathlib import Path
 from math import sin, cos, pi, exp, asin
 import struct
+import sys
 import tempfile
 import zlib
 
@@ -22,10 +23,18 @@ NAMES = dict(blazer='GARMENT_Blazer_Navy', formal='GARMENT_Shirt_White',
              bag='ACCESSORY_Handbag', belt='ACCESSORY_LeatherBelt',
              scarf='ACCESSORY_Scarf', box='ACCESSORY_KeepsakeBox',
              folded='GARMENT_FoldedCashmere', sneakers='SHOES_Sneakers_White',
-             blackheels='SHOES_Heels_Black', nudeheels='SHOES_Heels_Nude')
+             blackheels='SHOES_Heels_Black', nudeheels='SHOES_Heels_Nude',
+             ruby='GARMENT_Dress_Ruby', leather='GARMENT_Skirt_Leather',
+             blouse='GARMENT_Blouse_Ivory', wraptop='GARMENT_WrapTop_Rose',
+             midi='GARMENT_Skirt_MineralBlue')
 
 # color (sRGB), roughness, metallic, weave family
 SWATCHES = {
+    'Ruby duchess satin': ('960327', .38, 0, 'silk'),
+    'Noir lambskin': ('17161a', .43, 0, 'grain'),
+    'Ivory silk crepe': ('efe5d3', .63, 0, 'silk'),
+    'Rose silk jersey': ('b66e7e', .58, 0, 'silk'),
+    'Mineral blue satin': ('476384', .37, 0, 'silk'),
     'Midnight worsted': ('25354e', .76, 0, 'twill'),
     'Blue satin facing': ('354359', .48, 0, 'twill'),
     'Ivory poplin': ('eee9dc', .68, 0, 'twill'),
@@ -102,6 +111,8 @@ def material(name):
     shader.inputs['Metallic'].default_value = metal
     if family:
         shader.inputs['Sheen Weight'].default_value = .25 if family != 'grain' else .025
+        if name in ('Ruby duchess satin', 'Mineral blue satin'):
+            shader.inputs['Sheen Weight'].default_value = .065
         node = mat.node_tree.nodes.new('ShaderNodeTexImage')
         node.image = bpy.data.images.load(str(texture(family)), check_existing=True)
         node.image.colorspace_settings.name = 'Non-Color'
@@ -512,6 +523,194 @@ def small(m,key):
         m.pipe([p,(p[0]+.018,p[1]+.014,p[2]-.004)],.0009,'Silk scarf',5)
 
 
+
+def ribbon(m, path, fabric, depth=.002):
+    """Fold a finite-width strip along a centerline with a local width vector."""
+    rows = []
+    for center, half_width in path:
+        center = Vector(center)
+        width = Vector(half_width)
+        points = [center-width, center-width*.46+Vector((0,-depth,0)), center,
+                  center+width*.48+Vector((0,-1.4*depth,0)), center+width]
+        rows.append(points + [p+Vector((0,depth,0)) for p in reversed(points)])
+    m.surface(rows, fabric)
+
+
+def ruby_dress(m):
+    satin = 'Ruby duchess satin'
+    # Bias folds turn from the gathered right hip towards the opposite knee.
+    rows = []
+    steps = 96 if m.detail == 'high' else 64
+    shape = profile([(-.121,.161,.082),(-.160,.182,.102),(-.20,.178,.101),
+                     (-.254,.164,.087),(-.334,.145,.074),(-.390,.150,.078),
+                     (-.473,.185,.097),(-.550,.204,.111),(-.66,.208,.115),
+                     (-.78,.207,.116),(-.92,.211,.12),(-1.055,.232,.138),
+                     (-1.17,.267,.157),(-1.296,.324,.187)])
+    for z, rx, ry, _, _ in interpolate(shape, 3):
+        t = max(0, min(1, (-z-.45)/.84))
+        neck = max(0, (z+.26)/.139)**1.2
+        slit = max(0, (-z-.87)/.426)**1.3
+        row=[]
+        for i in range(steps+1):
+            a = .67+.24*slit+(2*pi-.48*slit)*i/steps
+            hip = exp(-((z+.45)/.19)**2)
+            ruching = hip*(.006+.006*sin(a)) * sin(71*z+5*sin(a-.45))
+            sweep = t*.025*sin(8*a-.85+t*1.5) + .007*t*sin(13*a-.9*t)
+            z_neck = neck*(.100*sin(a)-.036*cos(a)**2)
+            z_hem = t**3*(.014*sin(5*a-.15)+.045*cos(a-.42))
+            row.append(((rx+sweep+ruching)*sin(a)-.028*t*t,
+                        -(ry+sweep+ruching)*cos(a)+.028*t*t, z+z_neck+z_hem))
+        rows.append(row)
+    m.surface(rows,satin,wrap=False,cap=False)
+    m.pipe(rows[0],.0028,satin)
+    # Narrow edge returns are visible at the slit.
+    for i in (0,-1):
+        m.pipe([r[i] for r in rows if r[i][2]<-.84],.0019,satin)
+    shoulder = []
+    for j in range(25):
+        a = pi*j/24
+        shoulder.append(((.148+.009*sin(a),-.049*cos(a),-.059+.088*sin(a)),
+                         (.019+.004*sin(a),0,.002*cos(a))))
+    ribbon(m,shoulder,satin,.0018)
+    # Pinched, blade-like folds chase the diagonal line of the bodice.
+    for index in range(3):
+        path=[]
+        for j in range(30):
+            t=j/29
+            a=-1.12+2.38*t
+            z=-.144-.019*index+.094*sin(a)-.030*cos(a)**2
+            path.append(((.168*sin(a),-.097*cos(a)-.004,z),
+                         (0,-.001,.0055*sin(pi*t)**.5+.0005)))
+        ribbon(m,path,satin)
+
+
+def atelier_skirt(m,key):
+    leather=key=='leather'
+    fabric='Noir lambskin' if leather else 'Mineral blue satin'
+    m.n=96 if m.detail=='high' else 64
+    if leather:
+        shape=profile([(.002,.151,.078),(-.047,.157,.082),(-.110,.180,.094),
+                       (-.166,.197,.107),(-.235,.207,.114),
+                       (-.33,.222,.118),(-.396,.231,.122)])
+    else:
+        shape=profile([(.002,.150,.078),(-.055,.157,.082),(-.125,.187,.098),
+                       (-.201,.200,.110),(-.303,.198,.111),(-.440,.203,.116),
+                       (-.543,.218,.127),(-.654,.254,.140),(-.748,.299,.173)])
+    def bias(a,z):
+        t=max(0, -z/(.396 if leather else .748))
+        f=(.002*sin(5*a+4*z) if leather else .021*t*t*sin(7*a-2*t)+.008*t*t*sin(11*a+2*t))
+        hem=(.003*sin(3*a) if leather else .017*sin(7*a-1.6)+.017*cos(2*a))*t**3
+        return f*sin(a)-(.004 if leather else .017)*t*t, -f*cos(a), hem
+    rings=shell(m,shape,fabric,.0009 if leather else .002,8,extra=bias)
+    if leather:
+        # Pattern-panel seams stop at the finished hem and fan over the hips.
+        for column in (6,m.n-6,25,m.n-25):
+            m.pipe([(r[column][0]*1.007,r[column][1]*1.01,r[column][2]) for r in rings],.0015,fabric)
+        shell(m,profile([(.008,.151,.080),(.001,.152,.081),(-.042,.157,.084)]),fabric,.0004)
+        # Flat brass zipper and slender leather pull sit on the right front.
+        slider=[]
+        for r in rings[:8]:
+            p=r[7]
+            slider.append((p[0]*1.014,p[1]*1.025,p[2]-.007))
+        m.pipe(slider,.0017,'Brushed brass')
+        x,y,z=slider[1]
+        m.oval(x,y-.002,z,.004,.0027,.004,'Brushed brass',12)
+        ribbon(m,[((x,y-.002,z),(.003,0,0)),((x+.003,y-.009,z-.013),(.003,0,0)),
+                  ((x+.005,y-.010,z-.027),(.0035,0,0))],fabric)
+    else:
+        m.pipe(rings[0],.002,fabric)
+        # On the bias, the seam sweeps from side waist towards the back hem.
+        seam=[]
+        for i,r in enumerate(rings):
+            p=r[int(m.n*(.19+.12*i/(len(rings)-1)))]
+            seam.append((p[0]*1.006,p[1]*1.006,p[2]))
+        m.pipe(seam,.0016,fabric)
+
+
+def feminine_top(m,key):
+    bow=key=='blouse'
+    fabric='Ivory silk crepe' if bow else 'Rose silk jersey'
+    m.n=64 if m.detail=='high' else 48
+    body=profile([(.047,.073,.051),(.023,.134,.061),(.002,.183,.070),
+                  (-.048,.196,.083),(-.135,.187,.100),(-.212,.179,.096),
+                  (-.290,.162,.086),(-.352,.151,.075),(-.397,.145,.074),
+                  (-.429,.137,.069),(-.476,.129,.064)])
+    def gather(a,z):
+        if bow:
+            d=.0047*exp(-((z+.329)/.062)**2)*sin(11*a+z*11)
+            return d*sin(a),-d*cos(a),.006*sin(5*a+z*8)
+        # Overlapping wrap at the bust and waist gathers under the side knot.
+        side=exp(-((sin(a)-.66)/.54)**2)*max(0,cos(a))
+        d=side*.009*sin(101*z+4*a)*exp(-((z+.32)/.10)**2)
+        neck=max(0,min(1,(z+.259)/.306))
+        return d*sin(a),-d*cos(a),-.190*max(0,cos(a))**3*neck**2.5
+
+    rings=shell(m,body,fabric,.0065 if bow else .0018,8,extra=gather)
+    for s in (-1,1):
+        if bow:
+            sleeve=[(.001,.034,.040,s*.162,.001),(-.030,.076,.071,s*.192,.004),
+                    (-.083,.086,.076,s*.205,.005),(-.155,.077,.067,s*.221,.003),
+                    (-.249,.065,.062,s*.242,-.008),(-.334,.064,.061,s*.254,-.013),
+                    (-.424,.064,.059,s*.260,-.028),(-.483,.072,.061,s*.264,-.037),
+                    (-.507,.065,.058,s*.265,-.043),(-.530,.040,.042,s*.267,-.048)]
+            shell(m,sleeve,fabric,.005,8)
+            shell(m,[(-.522,.042,.045,s*.267,-.048),(-.533,.041,.044,s*.268,-.049),
+                     (-.577,.040,.043,s*.268,-.052)],fabric,.0008)
+            m.oval(s*.295,-.082,-.548,.0045,.003,.0045,'Pearl',12)
+        else:
+            sleeve=[(.004,.026,.035,s*.161,.006),(-.020,.061,.059,s*.185,.005),
+                    (-.060,.066,.064,s*.201,.005),(-.102,.065,.062,s*.213,.002),
+                    (-.145,.071,.065,s*.225,-.003),(-.165,.077,.069,s*.231,-.005)]
+            shell(m,sleeve,fabric,.0036,7)
+    if bow:
+        shell(m,profile([(.062,.073,.051),(.041,.078,.055),(.023,.080,.055)]),fabric,.0012)
+        # Bow loops are swept hollow ribbons, tied at a small pinched center.
+        for s in (-1,1):
+            loop=[]
+            for i in range(39):
+                a=2*pi*i/38
+                center=(s*(.011+.057*(1-cos(a))),-.070-.020*sin(a)-.011*(1-cos(a)),
+                        .026+.012*sin(a)+.017*(1-cos(a)))
+                loop.append((center,(0,.002*cos(a),.010+.009*(1-cos(a))*.5)))
+            ribbon(m,loop,fabric)
+            tail=[]
+            for i in range(25):
+                t=i/24
+                x=s*(.012+.056*t+.014*sin(t*pi))
+                y=-.080-.033*sin(t*pi*.6)-.006*sin(t*2*pi+s)
+                z=.026-t*(.190 if s<0 else .153)
+                tail.append(((x,y,z),(.012+.010*t,.005*sin(pi*t),s*.006*t)))
+            ribbon(m,tail,fabric)
+        m.oval(0,-.078,.026,.018,.014,.016,fabric)
+        for z in (-.180,-.230,-.280,-.330):
+            y=-.099 if z>-.25 else -.090 if z>-.30 else -.083
+            m.oval(0,y-.002,z,.0042,.0026,.0042,'Pearl',12)
+    else:
+        # The neckline and crossing front edge share the same surface envelope.
+        m.pipe(rings[0],.0025,fabric)
+        edge=[]
+        sampled_body=interpolate(body,3 if m.detail=='high' else 2)
+        for row, (z,*_) in zip(rings,sampled_body):
+            if z>.003 or z<-.353:
+                continue
+            t=(.003-z)/.356
+            column=((-.195+.374*t)*m.n) % m.n
+            left=int(column)
+            point=Vector(row[left]).lerp(Vector(row[(left+1)%m.n]),column-left)
+            edge.append(((point.x,point.y-.003,point.z),(.005,.001,-.004)))
+        ribbon(m,edge,fabric)
+        # Narrow waist sash and two tapered ends at the side knot.
+        shell(m,profile([(-.341,.155,.080),(-.36,.152,.078),(-.382,.149,.078)]),fabric,.002,8)
+        m.oval(.135,-.051,-.363,.019,.016,.018,fabric)
+        for j in range(2):
+            tie=[]
+            for i in range(17):
+                t=i/16
+                tie.append(((.137+.047*t-.014*j*t,-.055-.03*sin(t*pi*.6),-.363-(.092+j*.048)*t),
+                            (.010+.006*t,.003*sin(t*pi),.003)))
+            ribbon(m,tie,fabric)
+
+
 def build_asset(key,detail='high',single_shoe=None,inner_layer=False):
     m=ClothMesh(detail)
     if key in ('blazer','coat','formal','casual','sweater','cardigan'):
@@ -521,6 +720,9 @@ def build_asset(key,detail='high',single_shoe=None,inner_layer=False):
     elif key in ('blackheels','nudeheels','sneakers'):
         for side in ((-1,1) if single_shoe is None else (single_shoe,)):
             shoe(m,key,side,side*.092)
+    elif key=='ruby': ruby_dress(m)
+    elif key in ('leather','midi'): atelier_skirt(m,key)
+    elif key in ('blouse','wraptop'): feminine_top(m,key)
     elif key=='bag': bag(m)
     else: small(m,key)
     suffix=('_Left' if single_shoe==-1 else '_Right') if single_shoe else ''
@@ -528,6 +730,7 @@ def build_asset(key,detail='high',single_shoe=None,inner_layer=False):
 
 
 LOOKS={
+    'ruby-evening':[('ruby',0,0,1.50,1.0),('blackheels',0,0,0,1.0)],
     'business':[('formal',0,.012,1.496,.92),('blazer',0,-.008,1.520,1.0),('trousers',0,.017,1.034,1.0),('blackheels',0,0,0,1.0)],
     'elegance':[('creamdress',0,.005,1.50,1.0),('nudeheels',0,0,0,1.0),('bag',.34,-.016,.575,.92)],
     'casual':[('sweater',0,0,1.47,1.0),('skirt',0,.004,1.015,1.02),('sneakers',0,-.008,0,1.05)],
@@ -535,7 +738,15 @@ LOOKS={
 }
 
 
-def export_assets(output_dir):
+# One assembly per choice. The curated separates presets reference these same files.
+for top in ('blouse', 'wraptop'):
+    for bottom in ('leather', 'midi', 'skirt'):
+        LOOKS[f'mix-{top}-{bottom}'] = [
+            (top,0,0,1.478,1.0), (bottom,0,.002,1.042,1.0),
+            ('blackheels',0,-.006,0,1.0)]
+
+
+def export_assets(output_dir, wanted=None):
     folder=Path(output_dir)
     for sub in ('looks','items'): (folder/sub).mkdir(parents=True,exist_ok=True)
     def export(objects, dest):
@@ -549,9 +760,11 @@ def export_assets(output_dir):
             bpy.data.objects.remove(ob,do_unlink=True)
             bpy.data.meshes.remove(mesh)
     for key in NAMES:
+        if wanted and key not in wanted: continue
         objs=[build_asset(key,'low',s) for s in (-1,1)] if key in ('sneakers','blackheels','nudeheels') else [build_asset(key,'low')]
         export(objs,folder/'items'/f'{key}.glb')
     for name, items in LOOKS.items():
+        if wanted and name not in wanted: continue
         objs=[]
         for key,x,y,z,scale in items:
             ob=build_asset(key,'low',inner_layer=name=='business' and key=='formal')
@@ -566,4 +779,5 @@ def export_assets(output_dir):
 
 
 if __name__=='__main__':
-    export_assets(ROOT/'public'/'models')
+    wanted = set(sys.argv[sys.argv.index('--')+1:]) if '--' in sys.argv else None
+    export_assets(ROOT/'public'/'models', wanted)
